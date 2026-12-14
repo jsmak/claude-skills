@@ -1,0 +1,26 @@
+# 에이전트 설정(CLAUDE.md, .claude/**)이 바뀔 때마다, 그리고 매일 새벽 eval 회귀를 돌립니다.
+# evals/*.json 형식: {"prompt": "...", "check": "make test"}  — check.sh 는 프로젝트에서 작성
+name: Agent evals
+on:
+  pull_request:
+    paths: ['CLAUDE.md', '.claude/**', 'REVIEW.md']
+  schedule:
+    - cron: '0 17 * * *'   # 매일 02:00 KST
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Run eval suite
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          shopt -s nullglob
+          for eval in evals/*.json; do
+            claude -p "$(jq -r '.prompt' "$eval")" \
+              --allowedTools "Read,Edit,Bash(make test)" \
+              --output-format json > result.json
+            ./evals/check.sh "$eval" result.json
+            git checkout -- .   # 다음 eval 을 깨끗한 상태에서 시작
+          done

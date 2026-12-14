@@ -1,0 +1,11 @@
+# aisdlc Stage 6 — 모니터링 밴드 정의 (예시: CI 테스트 실패율)
+# 탐지는 결정적 스크립트가 담당합니다(모델 없음). 이 파일은 "밴드를 넘었을 때 Claude가 무엇까지 해도 되는가"를 정합니다.
+metric: ci_test_failure_rate
+baseline: rolling_30d          # 롤링 30일 평균·표준편차
+rules: western_electric        # 급등뿐 아니라 완만한 드리프트도 탐지
+tiers:
+  1sigma: { action: log }                                    # 기록만
+  2sigma: { action: diagnose,                                # Claude 읽기 전용 진단 → intent.md
+            tools: "Read,Grep,Bash(gh run view *)" }
+  3sigma: { action: propose,                                 # PR 또는 사전 승인된 runbook 만
+            routes: [pull_request, "runbook:rollback-deploy"] }
